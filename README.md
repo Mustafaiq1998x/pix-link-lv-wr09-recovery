@@ -1,5 +1,22 @@
 # PIX-Link LV-WR09 · MT7628 U-Boot TFTP recovery
 
+> [!NOTE]
+> **Symptoms / Is this for me?**
+>
+> **`Bad Magic Number,FFFFFFFF at 0xBC050000`** appears as two lines in the [serial log](evidence/boot.txt).
+>
+> ```text
+> ## Booting image at bc050000 ...
+> Bad Magic Number,FFFFFFFF
+> ```
+>
+> If the U-Boot menu still opens on an MT7628 with 8 MiB RAM and 2 MiB SPI flash, start with **Check a saved backup**. The recovered `v28K.MiniRouter` build was `v28K.MiniRouter.20190211`. The error and firmware name alone cannot confirm compatibility. Stop if the backup check fails.
+
+> [!CAUTION]
+> **Electric shock hazard.** This unit has an internal mains supply. Keep it enclosed and use a safely isolated service connection. Never handle a powered, exposed board.
+>
+> Stop if you cannot verify isolation, UART pin assignments or signal voltage. Do not infer the pinout from photos.
+
 **[Download mini2019.bin directly · 971,176 bytes](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.0.0/mini2019.bin)** · No forum account required.
 
 **Desktop app · no commands needed**
@@ -41,7 +58,7 @@ A JPEG upload erased the boot image header on a PIX-LINK repeater. U-Boot still 
 | Working image | `zxrouter` · MIPS standalone · 971,176 bytes · `0xED1A8` |
 | Checks | Header CRC32 `E4AB5687` · data CRC32 `60169FBD` |
 
-**Safety.** This unit has an internal mains supply. Keep it enclosed and use a safely isolated service connection. Do not handle a powered exposed board. Stop if safe isolation, pinout, voltage levels or flash geometry are uncertain. No pinout is inferred from photographs. Use an isolated wired network and stable power. This old firmware has no security assessment here.
+Verify the flash size and partition boundaries before proceeding. Use an isolated wired network and stable power. This old firmware has no security assessment here.
 
 ## Desktop walkthrough
 
