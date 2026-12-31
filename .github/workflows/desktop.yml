@@ -41,7 +41,7 @@ jobs:
             ip link add test0 type dummy
             ip link set test0 up
             ip addr add 10.7.0.2/24 dev test0
-            sleep 3 | /usr/bin/python3 -I -S "$1" "$(cat /sys/class/net/test0/ifindex)" &
+            sleep 3 | /usr/bin/python3 -I -S "$1" "$(ip -o link show dev test0 | cut -d: -f1)" &
             pid=$!
             sleep 1
             ip -4 addr show dev test0 | grep -F 192.168.11.11/24
