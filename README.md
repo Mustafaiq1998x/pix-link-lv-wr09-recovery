@@ -2,7 +2,11 @@
 
 **[Download mini2019.bin directly · 971,176 bytes](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.0.0/mini2019.bin)** · No forum account required.
 
-[Windows x64 EXE](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/pixlink-windows-x64.exe) · [Linux x64 executable](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/pixlink-linux-x64) · [Download checksums](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/SHA256SUMS.txt)
+**Desktop app · no commands needed**
+
+[Windows x64 (.exe)](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.2.0/pixlink-gui-windows-x64.exe) · [Linux x64 (.tar.gz)](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.2.0/pixlink-gui-linux-x64.tar.gz) · [SHA-256](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.2.0/SHA256SUMS.txt)
+
+CLI · [Windows x64 EXE](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/pixlink-windows-x64.exe) · [Linux x64 executable](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/pixlink-linux-x64) · [Download checksums](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/SHA256SUMS.txt)
 
 Firmware SHA-256: `ef088a9e28a7851a97c3ec8be184bc0d4ac90036313b2634427d6baa76d88910`
 
@@ -22,6 +26,20 @@ A JPEG upload erased the boot image header on a PIX-LINK repeater. U-Boot still 
 | Checks | Header CRC32 `E4AB5687` · data CRC32 `60169FBD` |
 
 **Safety.** This unit has an internal mains supply. Keep it enclosed and use a safely isolated service connection. Do not handle a powered exposed board. Stop if safe isolation, pinout, voltage levels or flash geometry are uncertain. No pinout is inferred from photographs. Use an isolated wired network and stable power. This old firmware has no security assessment here.
+
+## Desktop walkthrough
+
+The app includes the verified firmware and a TFTP server for offline use. Try **Prepare firmware files** or **Check a saved backup** without a connected device. A working repeater needs no reflash.
+
+1. Open the Windows EXE or extract the Linux archive in your file manager and launch the executable. Enable execution in file properties if needed. Both builds are unsigned. Switch languages at the top.
+2. Read the safety note above. Use an isolated service connection, a voltage-compatible USB UART such as a CH340G, female-to-male Dupont leads and Ethernet. The adapter alone does not guarantee isolation. In the PC's wired IPv4 settings use `192.168.11.11` with mask `255.255.255.0` and no gateway. Close PuTTY and Tftpd64.
+3. Choose **Guided recovery**, select the correct serial port and click **Start recovery**. Switch on at an external switch when prompted. Only check `MT7628 #` if already idle at that prompt. Linux needs serial access and may prompt via Polkit to bind UDP 69 using `pkexec` and system Python 3.9+.
+4. The app catches the menu and saves a private 2 MiB backup in `PIX-Link-Recovery` in your home folder. Allow tens of minutes. Never share the backup. A different boot region, surviving firmware or header state stops recovery.
+5. After RAM boot, verify the repeater's Wi-Fi or management page. Keep PC Ethernet at `192.168.11.11` before approval. If unsure, finish with RAM only. Option 2 requires explicit confirmation. Keep power stable through writing and the automatic normal boot check. Restore PC network settings afterwards.
+
+![Guided recovery showing an example serial port](docs/en.png)
+
+One device was recovered with the original procedure. We tested desktop startup on both platforms and checked files locally. We have not repeated the physical flash with the GUI.
 
 ## Hardware and automated recovery
 
