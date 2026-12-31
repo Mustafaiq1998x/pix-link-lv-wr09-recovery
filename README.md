@@ -1,6 +1,12 @@
 # PIX-LINK LV-WR09 recovery
 
-**[الدليل الكامل بالعربي](README.ar.md)** · [Recovery log](evidence/boot.txt) · [Checksums](SHA256SUMS) · [Release](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/tag/v1.0.0)
+**[Download mini2019.bin directly · 971,176 bytes](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.0.0/mini2019.bin)** · No forum account required.
+
+[Windows x64 EXE](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/pixlink-windows-x64.exe) · [Linux x64 executable](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/pixlink-linux-x64) · [Download checksums](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/SHA256SUMS.txt)
+
+Firmware SHA-256: `ef088a9e28a7851a97c3ec8be184bc0d4ac90036313b2634427d6baa76d88910`
+
+**[الدليل الكامل بالعربي](README.ar.md)** · [Recovery log](evidence/boot.txt) · [Firmware checksums](SHA256SUMS) · [Toolkit v1.1.0](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/tag/v1.1.0)
 
 A JPEG upload erased the boot image header on a PIX-LINK repeater. U-Boot still worked. We recovered **v28K.MiniRouter.20190211**, booted it in RAM, wrote only the system image with TFTP option 2, then confirmed a normal flash boot, HTTP 200 and Wi-Fi on a phone.
 
@@ -16,6 +22,68 @@ A JPEG upload erased the boot image header on a PIX-LINK repeater. U-Boot still 
 | Checks | Header CRC32 `E4AB5687` · data CRC32 `60169FBD` |
 
 **Safety.** This unit has an internal mains supply. Keep it enclosed and use a safely isolated service connection. Do not handle a powered exposed board. Stop if safe isolation, pinout, voltage levels or flash geometry are uncertain. No pinout is inferred from photographs. Use an isolated wired network and stable power. This old firmware has no security assessment here.
+
+## Hardware and automated recovery
+
+Use a USB-to-TTL UART adapter such as a **CH340G**, **female-to-male Dupont jumper wires** where the connectors fit, and a direct Ethernet cable. A CH340G alone does not isolate mains. With power disconnected, use a professionally isolated service connection with verified logic levels and pin labels. Cross TX to RX and RX to TX, connect isolated target-side GND to GND, and leave VCC, 5V and 3V3 supply pins disconnected. Check the actual signal voltage. See [SparkFun adapter information](https://www.sparkfun.com/sparkfun-serial-basic-breakout-ch340g.html) and [UART basics](https://learn.sparkfun.com/tutorials/serial-communication/all).
+
+Use a new folder and verify the unsigned executable against the checksums above. The binaries include Python. The manual sequence was verified on hardware. The packaged automation was tested using simulations, files and CI. It has not been used to reflash the live unit.
+
+### Windows 11
+
+From PowerShell in the download folder:
+
+```powershell
+Get-FileHash .\pixlink-windows-x64.exe -Algorithm SHA256
+.\pixlink-windows-x64.exe prepare
+.\pixlink-windows-x64.exe ports
+```
+
+Record the previous wired configuration. In Settings → Network & Internet → Ethernet → IP assignment set `192.168.11.11/24` with no gateway for the isolated link. Close Tftpd64 to use the built-in server. Start from a clean boot, select 4 in PuTTY, then close PuTTY at the idle `MT7628 #` prompt. Substitute your own port.
+
+```powershell
+.\pixlink-windows-x64.exe ram --port COM3 --backup trial.backup
+```
+
+### Linux x86-64
+
+Use a distribution compatible with Ubuntu 22.04 glibc or newer. Set the same manual Ethernet address in NetworkManager. Verify permission for the serial device, typically via the `dialout` group on Debian/Ubuntu.
+
+```bash
+sha256sum pixlink-linux-x64
+chmod +x pixlink-linux-x64
+./pixlink-linux-x64 prepare
+./pixlink-linux-x64 ports
+```
+
+On Debian/Ubuntu, install `sudo apt install picocom tftpd-hpa`. Use `picocom -b 57600 /dev/ttyUSB0`, select 4 and exit with Ctrl+A then Ctrl+X. Use [tftpd-hpa](https://manpages.debian.org/testing/tftpd-hpa/in.tftpd.8.en.html) for privileged UDP port 69. On a dedicated repair PC, stop the package's default listener if running. Serve only the two prepared files, readable by the server. Leave the following running in its own terminal.
+
+```bash
+sudo in.tftpd --foreground --address 192.168.11.11:69 --secure "$PWD/pix-tftp"
+```
+
+In another terminal in the same folder, use your own serial port and run the recovery tool as a regular user.
+
+```bash
+./pixlink-linux-x64 ram --port /dev/ttyUSB0 --backup trial.backup --external
+```
+
+### Choose one mode
+
+| Mode | Behavior |
+|---|---|
+| `prepare` (default) | Fetch the pinned GitHub image or use `--image mini2019.bin` offline. Verify SHA-256, CRCs, LZMA and build, then prepare both files in `pix-tftp`. No device access. |
+| `ports` | List local serial ports. |
+| `backup` | Read 2 MiB to a new `--backup` path. No download. |
+| `check` | Compare the existing `--backup` against the verified image without using serial. |
+| `ram` | Make a fresh backup, verify compatibility, preload RAM, boot and check console and radio initialization. |
+| `install` | Repeat the full RAM workflow and wait for approval before selecting option 2. |
+
+Use a fresh boot and an idle `MT7628 #` prompt for `backup`, `ram` and `install`. Each needs `--port` and a new private backup path outside TFTP. Allow about 25 minutes. The checks require the documented boot region, erased header and matching 905,890 bytes. Never force a mismatch.
+
+For installation replace `ram` with `install` and `trial.backup` with `install.backup` in the platform command. A separate RAM run is optional. Confirm real Wi-Fi or management access, restore the PC's TFTP subnet, then type `FLASH 20190211` only if successful. Any other response cancels. Never interrupt power during a write, even if monitoring times out. Verify the independent reboot in step 5.
+
+The built-in TFTP server binds to `192.168.11.11:69` and serves two files to `192.168.11.8`. With `--external` the tool verifies both files on your local TFTP server instead. Keep the network isolated. The tool does not change network settings. For source use Python 3.10+, `python -m pip install -r requirements.txt` and `python pixlink.py` with the same options.
 
 ## 1. Record and back up the device
 
@@ -47,7 +115,7 @@ The first 4 KiB of the system slot were erased. JPEG frame and scan markers appe
 | [WR09 V2 repair](https://4pda.to/forum/index.php?showtopic=741424&st=580) | Same boot region, different 20180616 system bytes. |
 | [20190211 inside MT7628k.zip](https://4pda.to/forum/index.php?showtopic=741424&st=780) | Identical boot region and all 905,890 surviving uImage bytes. |
 
-Get `MT7628k.zip` from the last thread using an authorized account. The archive member is `LV-WR11_orig.bin`. The [vendor product page](https://www.pix-link.com/lv-wr09-blackwhite) describes the WR09 hardware. The reference is a forum dump, not a vendor release. The repository contains tools and evidence only. Obtain the source separately. Do not use another device's full dump as an update.
+**Optional provenance check.** The direct download above replaces the need for forum access. The following historical steps reproduce the comparison using `MT7628k.zip` and its `LV-WR11_orig.bin` member. The [vendor product page](https://www.pix-link.com/lv-wr09-blackwhite) describes WR09 hardware. The reference came from a community dump. Never flash the full dump.
 
 Run with Python 3.10+ and its standard library. Run without `--out` first for a dry run. The output directory must be new.
 
@@ -120,4 +188,4 @@ bootm 80300000
 
 Allow default option **3** with no TFTP transfer. The system loaded 318 settings and initialized `ra0`. With a temporary unused PC address on `192.168.1.0/24`, the management page at [192.168.1.254](http://192.168.1.254/) returned HTTP 200 and the Ethernet address matched the device. The owner saw Wi-Fi on a phone and confirmed normal operation. Restore the PC's previous network settings and close the TFTP server after use.
 
-See [selected evidence](evidence/boot.txt). Run `python -m unittest -v` for offline tests. No script in this release issues flash writes.
+See [selected evidence](evidence/boot.txt). Run `python -m unittest -v` for offline tests. Only the guided `install` mode can request a permanent flash write.
