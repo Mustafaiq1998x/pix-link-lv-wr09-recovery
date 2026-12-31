@@ -4,7 +4,7 @@
 
 **Desktop app · no commands needed**
 
-[Windows x64 (.exe)](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.2.0/pixlink-gui-windows-x64.exe) · [Linux x64 (.tar.gz)](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.2.0/pixlink-gui-linux-x64.tar.gz) · [SHA-256](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.2.0/SHA256SUMS.txt)
+[Windows x64 (.exe)](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.3.0/pixlink-gui-windows-x64.exe) · [Linux x64 (.tar.gz)](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.3.0/pixlink-gui-linux-x64.tar.gz) · [SHA-256](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.3.0/SHA256SUMS.txt)
 
 CLI · [Windows x64 EXE](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/pixlink-windows-x64.exe) · [Linux x64 executable](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/pixlink-linux-x64) · [Download checksums](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.1.0/SHA256SUMS.txt)
 
@@ -32,10 +32,12 @@ A JPEG upload erased the boot image header on a PIX-LINK repeater. U-Boot still 
 The app includes the verified firmware and a TFTP server for offline use. Try **Prepare firmware files** or **Check a saved backup** without a connected device. A working repeater needs no reflash.
 
 1. Open the Windows EXE or extract the Linux archive in your file manager and launch the executable. Enable execution in file properties if needed. Both builds are unsigned. Switch languages at the top.
-2. Read the safety note above. Use an isolated service connection, a voltage-compatible USB UART such as a CH340G, female-to-male Dupont leads and Ethernet. The adapter alone does not guarantee isolation. In the PC's wired IPv4 settings use `192.168.11.11` with mask `255.255.255.0` and no gateway. Close PuTTY and Tftpd64.
-3. Choose **Guided recovery**, select the correct serial port and click **Start recovery**. Switch on at an external switch when prompted. Only check `MT7628 #` if already idle at that prompt. Linux needs serial access and may prompt via Polkit to bind UDP 69 using `pkexec` and system Python 3.9+.
+2. Read the safety note above. Use an isolated service connection, a voltage-compatible USB UART such as a CH340G, female-to-male Dupont leads and Ethernet. The adapter alone does not guarantee isolation. Connect directly to the repeater. Leave the PC’s IP settings alone. Close PuTTY and Tftpd64.
+3. Choose **Guided recovery**, verify the serial port and Ethernet adapter and click **Start recovery**. Switch on at an external switch when prompted. Only check `MT7628 #` if already idle at that prompt. Linux needs serial access and may prompt via Polkit to bind UDP 69 using `pkexec` and system Python 3.9+.
 4. The app catches the menu and saves a private 2 MiB backup in `PIX-Link-Recovery` in your home folder. Allow tens of minutes. Never share the backup. A different boot region, surviving firmware or header state stops recovery.
-5. After RAM boot, verify the repeater's Wi-Fi or management page. Keep PC Ethernet at `192.168.11.11` before approval. If unsure, finish with RAM only. Option 2 requires explicit confirmation. Keep power stable through writing and the automatic normal boot check. Restore PC network settings afterwards.
+5. After RAM boot, verify the repeater's Wi-Fi or management page. Use a phone for this check. If unsure, finish with RAM only. Option 2 requires explicit confirmation. Keep power stable through writing and the automatic normal boot check.
+
+**Automatic Ethernet in the GUI.** A single wired adapter is preselected. If several appear, choose the direct cable. After the backup matches, approve Windows UAC or Linux Polkit to add `192.168.11.11/24` temporarily. Linux needs iproute2, pkexec and system Python 3.9+. The app leaves DHCP, DNS, gateway and Wi-Fi settings alone. It rejects a conflicting subnet on another adapter. It removes its own address after success, RAM-only, cancellation or failure and leaves an existing matching address in place. If interrupted or cleanup fails, check the selected adapter before retrying. Windows uses [AddIPAddress](https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-addipaddress) and Linux uses [ip address](https://man7.org/linux/man-pages/man8/ip-address.8.html) with a four-hour lifetime. The manual network steps below apply to the CLI and manual recovery.
 
 ![Guided recovery showing an example serial port](docs/en.png)
 
@@ -47,7 +49,7 @@ Use a USB-to-TTL UART adapter such as a **CH340G**, **female-to-male Dupont jump
 
 Use a new folder and verify the unsigned executable against the checksums above. The binaries include Python. The manual sequence was verified on hardware. The packaged automation was tested using simulations, files and CI. It has not been used to reflash the live unit.
 
-### Windows 11
+### Windows 11 · CLI only
 
 From PowerShell in the download folder:
 
@@ -63,7 +65,7 @@ Record the previous wired configuration. In Settings → Network & Internet → 
 .\pixlink-windows-x64.exe ram --port COM3 --backup trial.backup
 ```
 
-### Linux x86-64
+### Linux x86-64 · CLI only
 
 Use a distribution compatible with Ubuntu 22.04 glibc or newer. Set the same manual Ethernet address in NetworkManager. Verify permission for the serial device, typically via the `dialout` group on Debian/Ubuntu.
 
@@ -101,7 +103,7 @@ Use a fresh boot and an idle `MT7628 #` prompt for `backup`, `ram` and `install`
 
 For installation replace `ram` with `install` and `trial.backup` with `install.backup` in the platform command. A separate RAM run is optional. Confirm real Wi-Fi or management access, restore the PC's TFTP subnet, then type `FLASH 20190211` only if successful. Any other response cancels. Never interrupt power during a write, even if monitoring times out. Verify the independent reboot in step 5.
 
-The built-in TFTP server binds to `192.168.11.11:69` and serves two files to `192.168.11.8`. With `--external` the tool verifies both files on your local TFTP server instead. Keep the network isolated. The tool does not change network settings. For source use Python 3.10+, `python -m pip install -r requirements.txt` and `python pixlink.py` with the same options.
+The built-in TFTP server binds to `192.168.11.11:69` and serves two files to `192.168.11.8`. With `--external` the tool verifies both files on your local TFTP server instead. Keep the network isolated. The CLI does not change network settings. For source use Python 3.10+, `python -m pip install -r requirements.txt` and `python pixlink.py` with the same options.
 
 ## 1. Record and back up the device
 
