@@ -10,8 +10,12 @@ from PySide6.QtWidgets import (
     QScrollArea)
 from serial.tools.list_ports import comports
 import desktop_session as session
+import ethernet
 
 STRINGS = {
+    'wired': ('Direct Ethernet to the repeater · automatic IPv4', 'إيثرنت متصل مباشرة بالريبيتر · عنوان تلقائي'),
+    'choose': ('Choose the wired adapter', 'اختر محوّل الإيثرنت'),
+    'cleanup': ('Check Ethernet. Could not verify removal of 192.168.11.11/24. Check device status before retrying.', 'تعذّر تأكيد إزالة العنوان المؤقت 192.168.11.11/24. افحص الإيثرنت وحالة الجهاز قبل المحاولة مجدداً.'),
     'title': ('Repeater recovery', 'استرجاع الريبيتر'),
     'target': ('Tested on one LV-WR09 · MT7628 · 8 MiB RAM · 2 MiB SPI',
                'مجرّب على جهاز واحد LV-WR09 بمعالج MT7628 ورام 8 ميغابايت وفلاش 2 ميغابايت'),
@@ -28,10 +32,10 @@ STRINGS = {
     'browse': ('Change', 'تغيير'),
     'open': ('Open folder', 'فتح المجلد'),
     'ready': ('Ready to start', 'جاهز للبدء'),
-    'hint': ('Connect isolated UART and Ethernet. Set Ethernet to 192.168.11.11/24 and close PuTTY and Tftpd64. Keep the repeater off until prompted.',
-             'وصّل السيريال المعزول وكيبل الشبكة. اضبط Ethernet على 192.168.11.11/24 وأغلق PuTTY وTftpd64. انتظر طلب التشغيل قبل تشغيل الجهاز.'),
-    'idlehint': ('Close your serial terminal. Use an isolated UART. Recovery requires Ethernet 192.168.11.11/24 and UDP port 69 free.',
-                 'أغلق برنامج السيريال واستعمل محوّلاً معزولاً. الاسترجاع يحتاج Ethernet بعنوان 192.168.11.11/24 ومنفذ UDP 69 متاحاً.'),
+    'hint': ('Connect isolated UART and Ethernet. Allow temporary Ethernet setup when prompted. Close PuTTY and Tftpd64. Keep the repeater off until prompted.',
+             'وصّل السيريال المعزول وكيبل الشبكة. وافق على ضبط الإيثرنت المؤقت عند الطلب. أغلق PuTTY وTftpd64. انتظر طلب التشغيل قبل تشغيل الجهاز.'),
+    'idlehint': ('Close your serial terminal. Use an isolated UART. Recovery uses temporary IPv4 and UDP 69.',
+                 'أغلق برنامج السيريال واستعمل محوّلاً معزولاً. الاسترجاع يستخدم عنواناً مؤقتاً ومنفذ UDP 69.'),
     'readhint': ('Use an isolated UART. Close the serial terminal. A fresh private copy takes about 25 minutes.',
                  'استعمل سيريال معزول وأغلق برنامج الاتصال. تستغرق قراءة النسخة الخاصة حوالي 25 دقيقة.'),
     'local': ('Offline file operation. No device access.', 'فحص ملفات محلي بدون الاتصال بالجهاز.'),
@@ -39,7 +43,7 @@ STRINGS = {
                'لا تلمس البورد المكشوف الموصّل بالكهرباء. استخدم اتصال صيانة معزولاً وآمناً. الكتابة الدائمة تتطلب موافقة منفصلة.'),
     'start': ('Start recovery', 'ابدأ الاسترجاع'),
     'cancel': ('Stop', 'إيقاف'),
-    'network': ('Checking Ethernet and TFTP', 'فحص الشبكة وخدمة نقل الملفات'),
+    'network': ('Setting up temporary Ethernet and TFTP · allow system prompts', 'ضبط الإيثرنت المؤقت ونقل الملفات · وافق على طلب النظام'),
     'serial': ('Opening UART at 57600', 'فتح السيريال بسرعة 57600'),
     'power': ('Switch on the repeater now. Waiting for U-Boot…', 'شغّل الريبيتر الآن. بانتظار قائمة الإقلاع…'),
     'reading': ('Saving your private backup · about 25 min', 'حفظ النسخة الاحتياطية الخاصة · حوالي 25 دقيقة'),
@@ -56,8 +60,8 @@ STRINGS = {
     'cancelled': ('Stopped before flash.', 'توقف العمل قبل التفليش.'),
     'permission': ('Linux needs permission to bind UDP 69. Allow a temporary system Python helper to open this socket only?',
                    'يحتاج لينكس صلاحية فتح منفذ UDP 69. تسمح لمساعد Python مؤقت بفتح منفذ الشبكة فقط؟'),
-    'flash': ('Did you verify the repeater’s Wi-Fi or management page? Restore PC Ethernet to 192.168.11.11/24. Flashing permanently erases and replaces the system. Keep power connected. If unsure, finish the RAM test only.',
-              'تأكدت من شبكة الريبيتر أو صفحة الإدارة؟ رجّع Ethernet إلى 192.168.11.11/24. التفليش يمسح النظام ويستبدله بشكل دائم. لا تفصل الكهرباء. إذا مو متأكد، اكتفِ بتجربة الرام.'),
+    'flash': ('Did you verify the repeater’s Wi-Fi or management page? Leave Ethernet connected. Flashing permanently erases and replaces the system. Keep power connected. If unsure, finish the RAM test only.',
+              'تأكدت من شبكة الريبيتر أو صفحة الإدارة؟ أبقِ كيبل الإيثرنت موصولاً. التفليش يمسح النظام ويستبدله بشكل دائم. لا تفصل الكهرباء. إذا مو متأكد، اكتفِ بتجربة الرام.'),
     'approve': ('Verified · Flash system', 'تأكدت، اكتب النظام'),
     'allow': ('Allow', 'سماح'),
     'decline': ('Finish RAM test only', 'اكتفِ بتجربة الرام'),
@@ -94,8 +98,9 @@ class Worker(QThread):
     update = Signal(str, int)
     ask = Signal(str)
 
-    def __init__(self, args):
+    def __init__(self, args, adapter):
         super().__init__()
+        self.adapter = adapter
         self.args = args
         self.answer = False
         self.reply = threading.Event()
@@ -110,7 +115,10 @@ class Worker(QThread):
     def run(self):
         try:
             self.result = session.run(*self.args, self.update.emit, self.confirm,
-                                      self.isInterruptionRequested)
+                                      self.isInterruptionRequested, self.adapter)
+        except ethernet.CleanupError as exc:
+            self.result = 'cleanup'
+            self.error = str(exc)
         except session.Cancelled:
             self.result = 'cancelled'
         except Exception as exc:
@@ -146,7 +154,7 @@ class Window(QMainWindow):
         super().__init__()
         self.setWindowTitle("PIX-LINK  /  LV-WR09")
         self.setWindowIcon(icon())
-        self.resize(740, 755)
+        self.resize(740, 850)
         self.setMinimumSize(480, 480)
         self.ar = QLocale.system().language() == QLocale.Arabic
         self.path = Path.home() / 'PIX-Link-Recovery'
@@ -185,7 +193,7 @@ class Window(QMainWindow):
 
         head = row(layout)
         brand = label('', 'eyebrow')
-        brand.setText('PIX-LINK   /   LV-WR09     •     v1.2.0')
+        brand.setText('PIX-LINK   /   LV-WR09     •     v1.3.0')
         head.addWidget(brand, 1)
         self.lang = button('', self.switch)
         head.addWidget(self.lang)
@@ -212,6 +220,13 @@ class Window(QMainWindow):
         ports.addWidget(self.port, 1)
         self.refresh = button('refresh', self.scan)
         ports.addWidget(self.refresh)
+        self.wired = label('wired')
+        body.addWidget(self.wired)
+        self.nic = QComboBox()
+        self.nic.setLayoutDirection(Qt.LeftToRight)
+        self.nic.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        body.addWidget(self.nic)
+        self.nic.currentIndexChanged.connect(self.controls)
         self.idle = QCheckBox()
         self.labels.append((self.idle, 'idle'))
         body.addWidget(self.idle)
@@ -268,6 +283,8 @@ class Window(QMainWindow):
             self.mode.setItemText(i, self.trkey(self.mode.itemData(i)))
         if self.port.count():
             self.port.setItemText(0, self.trkey('none'))
+        if self.nic.count():
+            self.nic.setItemText(0, self.trkey('choose'))
         self.status.setText(self.trkey(self.phase))
         self.controls()
 
@@ -278,6 +295,8 @@ class Window(QMainWindow):
     def controls(self):
         mode = self.mode.currentData()
         live = mode in ('recover', 'backup')
+        self.nic.setVisible(mode == 'recover')
+        self.wired.setVisible(mode == 'recover')
         for w in (self.portlabel, self.port, self.refresh, self.idle):
             w.setVisible(live)
         hint = 'local' if not live else 'idlehint' if self.idle.isChecked() else 'hint'
@@ -285,9 +304,19 @@ class Window(QMainWindow):
             hint = 'readhint'
         self.hint.setText(self.trkey(hint))
         self.start.setText(self.trkey('start' if mode == 'recover' else mode))
-        self.start.setEnabled(not self.job and (not live or bool(self.port.currentData())))
+        self.start.setEnabled(not self.job and (not live or bool(self.port.currentData()))
+                              and (mode != 'recover' or bool(self.nic.currentData())))
 
     def scan(self):
+        previous = self.nic.currentData()
+        self.nic.clear()
+        self.nic.addItem(self.trkey('choose'))
+        for name, adapter in ethernet.choices():
+            self.nic.addItem(name, adapter)
+            if previous == adapter:
+                self.nic.setCurrentIndex(self.nic.count()-1)
+        if self.nic.count() == 2 and previous is None:
+            self.nic.setCurrentIndex(1)
         old = self.port.currentData()
         self.port.clear()
         self.port.addItem(self.trkey('none'), '')
@@ -321,7 +350,8 @@ class Window(QMainWindow):
                 return
             backup = Path(value)
         self.error.hide()
-        self.job = Worker((mode, self.port.currentData(), self.path, backup, self.idle.isChecked()))
+        self.job = Worker((mode, self.port.currentData(), self.path, backup, self.idle.isChecked()),
+                          self.nic.currentData())
         self.busy(True)
         self.progress('ready', 0)
         self.job.update.connect(self.progress)
@@ -337,7 +367,7 @@ class Window(QMainWindow):
         self.stop.setEnabled(key not in ('ram', 'service', 'writing', 'restart'))
 
     def busy(self, active):
-        for widget in (self.mode, self.port, self.refresh, self.browse, self.idle, self.lang):
+        for widget in (self.mode, self.port, self.nic, self.refresh, self.browse, self.idle, self.lang):
             widget.setEnabled(not active)
         self.stop.setVisible(active)
         self.controls()
@@ -366,11 +396,13 @@ class Window(QMainWindow):
         if job.error:
             hints = {'network': 'neterr', 'power': 'serialerr', 'serial': 'serialerr',
                      'match': 'mismatch', 'ram': 'booterr'}
-            if self.phase in ('writing', 'restart'):
+            if result == 'cleanup':
+                hints = {}
+            elif self.phase in ('writing', 'restart'):
                 result = 'danger'
             self.error.setText(self.trkey(hints.get(self.phase, result)) + '\n' + job.error)
             self.error.show()
-        self.progress(result, self.bar.value() if result in ('failed', 'danger', 'cancelled') else 100)
+        self.progress(result, self.bar.value() if result in ('failed', 'danger', 'cancelled', 'cleanup') else 100)
         self.busy(False)
         job.deleteLater()
 

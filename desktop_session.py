@@ -1,5 +1,6 @@
 """Desktop recovery session. No Qt or UI operations here."""
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
+import ethernet
 from datetime import datetime
 import os
 from pathlib import Path
@@ -92,7 +93,7 @@ def firmware():
     return Path(__file__).resolve().parent / 'out' / px.FILE
 
 
-def run(mode, port, folder, backup, idle, status, confirm, cancelled):
+def run(mode, port, folder, backup, idle, status, confirm, cancelled, adapter=None):
     import serial
 
     def step(key, pct):
@@ -115,10 +116,7 @@ def run(mode, port, folder, backup, idle, status, confirm, cancelled):
     stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     target = folder / ('device-' + stamp + '.backup')
     folder.mkdir(parents=True, exist_ok=True)
-    step('network' if mode == 'recover' else 'serial', 5)
-    from contextlib import nullcontext
-    binding = listener(lambda: confirm('permission')) if mode == 'recover' else nullcontext()
-    with binding as sock:
+    with ExitStack() as resources:
         step('serial', 7)
         with serial.Serial(port, 57600, timeout=0.1, write_timeout=3) as uart:
             console = px.Console(uart)
@@ -134,6 +132,10 @@ def run(mode, port, folder, backup, idle, status, confirm, cancelled):
                 return 'saved'
             step('match', 72)
             px.compatible(data, files[px.FILE])
+            step('network', 74)
+            resources.enter_context(ethernet.lease(adapter, lambda: step('network', 74)))
+            sock = resources.enter_context(listener(lambda: confirm('permission')))
+            ethernet.check(adapter)
             with px.server(files, listener=sock):
                 step('ram', 78)
                 console.boot(files)
@@ -141,6 +143,7 @@ def run(mode, port, folder, backup, idle, status, confirm, cancelled):
                 if not confirm('flash'):
                     return 'ramonly'
                 px.require(target.read_bytes() == data, 'Backup changed')
+                ethernet.check(adapter)
                 step('writing', 92)
                 console.install()
                 status('restart', 97)

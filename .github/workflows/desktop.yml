@@ -2,7 +2,7 @@ name: Desktop
 on:
   workflow_dispatch:
   push:
-    paths: ['gui.py', 'desktop_session.py', 'pixlink.py', 'requirements*.txt', '.github/workflows/desktop.yml', 'test_desktop.py']
+    paths: ['gui.py', 'ethernet.py', 'desktop_session.py', 'pixlink.py', 'requirements*.txt', '.github/workflows/desktop.yml', 'test_desktop.py']
 permissions:
   contents: read
 jobs:
@@ -33,6 +33,22 @@ jobs:
       - run: python -m pip install -r requirements-gui.txt pyinstaller==6.19.0
       - run: python pixlink.py prepare --out out
       - run: python -m unittest -v
+      - name: Test address cleanup on isolated Linux Ethernet
+        if: runner.os == 'Linux'
+        run: |
+          python -c "import ethernet; print(ethernet.LINUX)" > "$RUNNER_TEMP/alias.py"
+          sudo unshare --net bash -eu -c '
+            ip link add test0 type dummy
+            ip link set test0 up
+            ip addr add 10.7.0.2/24 dev test0
+            sleep 3 | /usr/bin/python3 -I -S "$1" "$(cat /sys/class/net/test0/ifindex)" &
+            pid=$!
+            sleep 1
+            ip -4 addr show dev test0 | grep -F 192.168.11.11/24
+            wait "$pid"
+            ip -4 addr show dev test0 | grep -F 10.7.0.2/24
+            if ip -4 addr show dev test0 | grep -F 192.168.11.11/24; then exit 1; fi
+          ' bash "$RUNNER_TEMP/alias.py"
       - run: python gui.py --smoke-test
       - run: python -m PyInstaller --clean --onefile --windowed --name ${{ matrix.name }} --add-data "out/mini2019.bin:." gui.py
       - run: python -c "import subprocess; subprocess.run(['dist/${{ matrix.name }}${{ matrix.suffix }}', '--smoke-test'], check=True, timeout=90)"
