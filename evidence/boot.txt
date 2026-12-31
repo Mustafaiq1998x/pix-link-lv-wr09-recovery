@@ -1,0 +1,40 @@
+Selected serial and network observations, with identifying details removed.
+
+[Before]
+## Booting image at bc050000 ...
+Bad Magic Number,FFFFFFFF
+
+[Successful RAM boot]
+## Booting image at 80300000 ...
+   Image Name:   zxrouter
+   Image Type:   MIPS Linux Standalone Program (uncompressed)
+   Data Size:    971112 Bytes = 948.4 kB
+   Load Address: 80500000
+   Entry Point:  80500000
+   Verifying Checksum ... OK
+OK
+diag init
+Init device 'ra305x_eth0'
+
+[Option 2]
+Bytes transferred = 971176 (ed1a8 hex)
+Done!
+## Booting image at bc050000 ...
+   Verifying Checksum ... OK
+
+[Independent reboot]
+3: System Boot system code via Flash.
+## Booting image at bc050000 ...
+   Verifying Checksum ... OK
+diag init
+CFG_load: flash read 318 items(4296 bytes) into ram
+Init device 'ra0'
+CMD>
+
+[Management check]
+Wireless-N
+HTTPCode=200
+State Reachable factory match True
+
+[Owner observation]
+Repeater network visible on phone. Owner confirmed normal operation.
