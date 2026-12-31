@@ -7,7 +7,7 @@ import struct
 import sys
 import time
 import urllib.request
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from hashlib import sha256
 from pathlib import Path
 from threading import Event, Thread
@@ -75,12 +75,16 @@ def send_file(data, peer, host):
 
 
 @contextmanager
-def server(files, host=HOST, client=DEVICE, port=69):
+def server(files, host=HOST, client=DEVICE, port=69, listener=None):
     # Only two fixed, verified byte streams. No filesystem lookup or upload path.
     requests = {k.encode(): files[k] for k in (FILE, RAM)}
     stop = Event()
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as rx:
-        rx.bind((host, port))
+    with (socket.socket(socket.AF_INET, socket.SOCK_DGRAM) if listener is None
+          else nullcontext(listener)) as rx:
+        if listener is None:
+            rx.bind((host, port))
+        else:
+            require(rx.getsockname() == (host, port), "Unexpected TFTP binding")
         rx.settimeout(0.3)
 
         def listen():
@@ -185,7 +189,7 @@ class Console:
             require(retries < 10, "Too many incomplete serial reads")
         return bytes(result)
 
-    def capture(self, path):
+    def capture(self, path, progress=None):
         require(not path.exists(), "Choose a new private backup path")
         self.write(b"\x03")
         self.wait(PROMPT, 3)
@@ -195,7 +199,10 @@ class Console:
         data = bytearray()
         for off in range(0, SIZE, 16384):
             data.extend(self.read(BASE + off, 16384))
-            print(f"Backup {len(data) * 100 // SIZE}%", end="\r", flush=True)
+            if progress:
+                progress(len(data), SIZE)
+            else:
+                print(f"Backup {len(data) * 100 // SIZE}%", end="\r", flush=True)
         with open(path, "xb", opener=lambda p, flags: os.open(p, flags, 0o600)) as out:
             out.write(data)
         require(path.read_bytes() == data, "Backup readback failed")
