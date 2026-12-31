@@ -1,4 +1,4 @@
-# PIX-LINK LV-WR09 recovery
+# PIX-Link LV-WR09 · MT7628 U-Boot TFTP recovery
 
 **[Download mini2019.bin directly · 971,176 bytes](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/download/v1.0.0/mini2019.bin)** · No forum account required.
 
@@ -10,7 +10,23 @@ CLI · [Windows x64 EXE](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-reco
 
 Firmware SHA-256: `ef088a9e28a7851a97c3ec8be184bc0d4ac90036313b2634427d6baa76d88910`
 
-**[الدليل الكامل بالعربي](README.ar.md)** · [Recovery log](evidence/boot.txt) · [Firmware checksums](SHA256SUMS) · [Toolkit v1.1.0](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/tag/v1.1.0)
+**[الدليل الكامل بالعربي](README.ar.md)** · [Recovery log](evidence/boot.txt) · [Firmware checksums](SHA256SUMS) · [Desktop v1.3.0](https://github.com/Mustafaiq1998x/pix-link-lv-wr09-recovery/releases/tag/v1.3.0) · [MIT License](LICENSE)
+
+If your **PIX-Link LV-WR09** stops at `Bad Magic Number,FFFFFFFF` and still shows the Ralink U-Boot menu, start by checking your own **2MB SPI dump**. This guide covers the MediaTek **MT7628** repeater with 8 MiB RAM and 2 MiB SPI NOR. The tools compare the backup with the documented repair before attempting **U-Boot TFTP recovery**.
+
+## Where to start
+
+| What you have | Next step |
+|---|---|
+| A device that still reaches U-Boot | Follow the [desktop walkthrough](#desktop-walkthrough) for the Arabic or English GUI on Windows or Linux. |
+| A saved 2,097,152-byte flash dump | Choose **Check a saved backup** in the app. This works offline without UART or Ethernet. Keep the dump private. |
+| A serial console and a TFTP server | Review the [flash map](#1-record-and-back-up-the-device), [image comparison](#2-identify-the-matching-image) and [RAM test](#3-prove-the-ram-boot) before considering option 2. |
+| A different bootloader, failed comparison or no U-Boot prompt | Stop here. This procedure depends on the working bootloader and matching system bytes. |
+| A fork of the tools | See [running from source](#running-from-source) and the [license](#license). |
+
+**Keep the files separate.** The full SPI backup contains the device's bootloader, settings and radio calibration. Only the 971,176-byte `mini2019.bin` goes into option 2 after a successful RAM test. The desktop download already contains this image.
+
+## The documented repair
 
 A JPEG upload erased the boot image header on a PIX-LINK repeater. U-Boot still worked. We recovered **v28K.MiniRouter.20190211**, booted it in RAM, wrote only the system image with TFTP option 2, then confirmed a normal flash boot, HTTP 200 and Wi-Fi on a phone.
 
@@ -208,4 +224,33 @@ bootm 80300000
 
 Allow default option **3** with no TFTP transfer. The system loaded 318 settings and initialized `ra0`. With a temporary unused PC address on `192.168.1.0/24`, the management page at [192.168.1.254](http://192.168.1.254/) returned HTTP 200 and the Ethernet address matched the device. The owner saw Wi-Fi on a phone and confirmed normal operation. Restore the PC's previous network settings and close the TFTP server after use.
 
-See [selected evidence](evidence/boot.txt). Run `python -m unittest -v` for offline tests. Only the guided `install` mode can request a permanent flash write.
+See [selected evidence](evidence/boot.txt). In the CLI, only `install` can request a permanent flash write. The desktop app asks separately after the RAM test.
+
+## Running from source
+
+Use Python 3.12 as in the [desktop build workflow](.github/workflows/desktop.yml). From the repository root in a fresh virtual environment, install the GUI and CLI dependencies and run the offline tests.
+
+```bash
+python -m pip install -r requirements-gui.txt
+python -m unittest -v
+```
+
+To run the GUI from source, prepare the verified files in `out` and launch the app. The first command downloads the pinned firmware from GitHub. For offline use, add `--image /path/to/mini2019.bin` to that command.
+
+```bash
+python pixlink.py prepare --out out
+python gui.py
+```
+
+| Source | Purpose |
+|---|---|
+| [gui.py](gui.py) and [desktop_session.py](desktop_session.py) | Bilingual Qt interface, backup, RAM test and flash confirmation |
+| [ethernet.py](ethernet.py) | Temporary IPv4 address and cleanup for the selected wired adapter |
+| [pixlink.py](pixlink.py) | CLI, UART console, TFTP server and compatibility checks |
+| [recover.py](recover.py) | Reconstruct and verify the system image using a matching donor and private backup |
+
+## License
+
+The project's original Python scripts, GUI source, PowerShell script and documentation are available under the [MIT License](LICENSE). Keep the copyright and permission notices with copies or substantial portions of the software.
+
+The MIT grant excludes third-party firmware, including `mini2019.bin` and its RAM payload, device dumps and third-party dependencies. The desktop releases bundle firmware and dependencies. Check their separate terms before redistributing a packaged build.
